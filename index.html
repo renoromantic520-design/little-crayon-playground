@@ -1,0 +1,1578 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="小小蜡笔乐园">
+<meta name="theme-color" content="#e8e0ff">
+<title>小小蜡笔乐园</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='16'%20fill='%23e4d4ff'/%3E%3Cpath%20d='m14%2051%204-16L43%2010l11%2011-25%2025z'%20fill='%23ffbc59'%20stroke='%23463065'%20stroke-width='4'%20stroke-linejoin='round'/%3E%3Cpath%20d='m18%2035%2011%2011'%20stroke='%23463065'%20stroke-width='4'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light;
+    --violet: #6645b5;
+    --rim: #d8c9f3;
+    --gap: clamp(6px, 1.35vmin, 15px);
+    --button: clamp(56px, 8.1vmin, 74px);
+    --rail: clamp(56px, 7.6vmin, 67px);
+  }
+  *, *::before, *::after {
+    box-sizing: border-box; touch-action: none; user-select: none;
+    -webkit-user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body {
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at 51% 32%, #f6eeff 0%, #e9dfff 55%, #ddcff9 100%);
+  }
+  body::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle, #9c77db2b 1.1px, transparent 1.7px) 8px 8px / 22px 22px;
+    mask-image: radial-gradient(ellipse at center, transparent 32%, #000 86%);
+  }
+  #app {
+    position: absolute; inset: 0; height: 100%; height: 100dvh;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+             max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    container-type: inline-size;
+  }
+  #layout {
+    height: 100%; max-width: 1360px; margin: 0 auto;
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--gap);
+  }
+  header, .group, .palette, .magic { display: flex; align-items: center; justify-content: center; }
+  header { justify-content: space-between; gap: 8px; }
+  .group, .tools, #picker {
+    background: #ffffffa8;
+    border: 1px solid #fff8;
+    border-radius: 25px;
+    box-shadow: 0 4px 0 #b79bdf5e, 0 8px 22px #6c42aa12, inset 0 1px 0 #fff;
+  }
+  .group { gap: 6px; padding: 4px; }
+  button, .save-action {
+    --surface: #faf6ff; --depth: #ded0ee; --edge: #ded1f2;
+    position: relative; flex: 0 0 auto; display: grid; place-items: center;
+    width: var(--button); height: var(--button); min-width: 56px; min-height: 56px;
+    padding: 0; appearance: none; -webkit-appearance: none;
+    border: 1px solid var(--edge); border-radius: 20px;
+    color: #352550; background: linear-gradient(165deg, #fff 0%, var(--surface) 58%);
+    box-shadow: inset 0 -4px var(--depth), inset 0 2px #fff, 0 2px 3px #44237319;
+    cursor: pointer; transition: transform .14s, box-shadow .17s, background .17s;
+  }
+  button svg, .save-action svg { width: 70%; height: 70%; overflow: visible; pointer-events: none; }
+  button:active, .save-action:active, button.holding { transform: translateY(2px) scale(.94); }
+  button:focus-visible, .save-action:focus-visible { outline: 3px solid #6538c6; outline-offset: 2px; z-index: 2; }
+  button[aria-pressed="true"] {
+    --surface: #e3d5fd; --depth: #bb9ce8; --edge: #9b72df;
+    box-shadow: inset 0 -4px var(--depth), inset 0 2px #fff9, 0 0 0 2px #ba98e46b;
+  }
+  #mute[aria-pressed="true"] { --surface: #f2e8f8; --depth: #d2bee4; }
+  #clear { --surface: #fff1f5; --depth: #f2cddd; --edge: #edd0e1; }
+  #save { --surface: #e9fbff; --depth: #bcdfef; --edge: #c5e4f0; }
+  #clear .hold-ring { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); }
+  .hold-ring circle { stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset .22s ease-out; }
+  #clear.holding .hold-ring circle { stroke-dashoffset: 0; transition: stroke-dashoffset 1.5s linear; }
+  #workspace { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: center; min-height: 0; gap: var(--gap); }
+  #workspace.free { grid-template-columns: minmax(0, 1fr); }
+  #drawingGuide { display: grid; width: clamp(146px, 16vw, 196px); gap: 10px; }
+  #gallery {
+    display: block; width: 100%; height: auto; aspect-ratio: 1.55; padding: 0;
+    --surface: #fff5df; --depth: #edd7ab; --edge: #ecce91;
+  }
+  #referenceArt { display: grid; place-items: center; width: 100%; height: 100%; padding: 4px 31px 4px 5px; pointer-events: none; }
+  #referenceArt svg { display: block; width: 100%; height: 100%; overflow: hidden; }
+  #referencePicker {
+    position: absolute; right: 3px; top: 3px; display: grid; place-items: center;
+    width: 26px; height: 26px; border: 1px solid #cbb4ef; border-radius: 9px;
+    background: #f2e7ff; box-shadow: 0 2px #d9c5f3; pointer-events: none;
+  }
+  #referencePicker svg { width: 20px; height: 20px; }
+  #picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; gap: 6px; padding: 6px; }
+  #picker button {
+    width: var(--rail); height: var(--rail); border-radius: 15px;
+    --surface: #fff8ef; --depth: #efdfd3; --edge: #efe2db;
+    overflow: hidden;
+  }
+  #picker button[aria-pressed="true"] { --surface: #fff0c7; --depth: #eace8d; --edge: #d49436; }
+  #picker button svg { width: 91%; height: 86%; }
+  #drawingGuide[hidden], #paintChoice[hidden], #progress[hidden], #preview[hidden], [hidden] { display: none; }
+  #phoneTools { display: none; }
+  #workArea { position: relative; width: 100%; height: 100%; display: grid; place-items: center; min-width: 0; min-height: 0; }
+  #easel {
+    position: relative; display: grid; width: 0; height: 0;
+    border: clamp(5px, 1.2vmin, 10px) solid #fff;
+    border-radius: clamp(16px, 3vmin, 32px); background: #fffcf5;
+    box-shadow: 0 0 0 1px #d5bced, 0 5px 0 #c3a8e7, 0 13px 25px #6b40a52b;
+    transform-origin: 50% 68%;
+  }
+  #easel.celebrate { animation: wobble .95s both; }
+  @keyframes wobble {
+    0%, 100% { transform: none; }
+    24% { transform: scale(1.035, .96) rotate(-2deg); }
+    47% { transform: scale(.975, 1.04) rotate(2.2deg); }
+    71% { transform: scale(1.02, .99) rotate(-1deg); }
+  }
+  #board { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; cursor: crosshair; }
+  #board canvas { display: block; width: 100%; height: 100%; position: absolute; inset: 0; pointer-events: none; }
+  #progress {
+    position: absolute; bottom: 2.5%; right: 1.8%; pointer-events: none;
+    display: flex; gap: 2px; padding: 3px 5px; border-radius: 14px;
+    background: #fff5dbb3; color: #e9d6ac;
+  }
+  #progress svg { width: clamp(9px, 2vmin, 16px); height: auto; }
+  #progress svg.lit { color: #edaa30; }
+  .tools { place-self: end center; display: flex; align-items: center; gap: 8px; padding: 6px; max-width: 100%; }
+  .palette, .magic { gap: clamp(3px, 1vmin, 10px); }
+  .magic { padding-left: 8px; border-left: 1px solid #d8c8ed; }
+  .swatch {
+    border-radius: 50%; border: 2px solid #fff;
+    background: radial-gradient(ellipse at 28% 20%, #ffffff8c 1%, #fff2 33%, transparent 58%), var(--wax);
+    box-shadow: inset 0 -5px #35204d38, inset 0 2px #fff7, 0 2px 5px #5b356a4a;
+  }
+  .swatch[aria-pressed="true"] {
+    background: radial-gradient(ellipse at 28% 20%, #ffffff8c 1%, #fff2 33%, transparent 58%), var(--wax);
+    box-shadow: inset 0 -5px #35204d38, inset 0 2px #fff7, 0 0 0 2px #6d49b6, 0 0 0 5px #c9adee;
+  }
+  .swatch svg { width: 62%; height: 62%; opacity: .8; }
+  #party { position: fixed; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #rotate, #preview, #install, #collection {
+    position: fixed; inset: 0; align-items: center; justify-items: center;
+    padding: max(13px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(13px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  #rotate { display: none; z-index: 5; background: #eadfff; }
+  #rotate .bubble { width: min(65vw, 260px); padding: min(8vw, 26px); border-radius: 30%; border: 3px solid #fff; background: #fbf5ff; box-shadow: 0 8px 0 #c6a5e8; }
+  #rotate svg { display: block; width: 100%; }
+  #rotate .phone { transform-box: view-box; transform-origin: 60px 60px; animation: rotate-phone 2.8s ease-in-out infinite; }
+  @keyframes rotate-phone { 0%, 17% { transform: rotate(0); } 49%, 80% { transform: rotate(90deg); } 100% { transform: rotate(0); } }
+  #preview { display: grid; z-index: 8; background: #2a164fba; }
+  #preview .sheet {
+    width: min(100%, 850px); height: min(100%, 560px); min-height: 0; overflow: hidden;
+    display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; gap: 8px;
+    padding: 10px; border-radius: 24px; background: #f2e8ff; border: 2px solid #fff;
+    box-shadow: 0 8px 22px #21104185;
+  }
+  #preview img {
+    max-width: 100%; max-height: 100%; width: auto; height: auto; min-height: 0;
+    border-radius: 12px; background: #fffcf5; object-fit: contain;
+    touch-action: auto; -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto;
+  }
+  #preview nav { display: flex; gap: 12px; }
+  #saveDownload { --surface: #dbf7f3; --depth: #b4dfd7; }
+  #saveClose { --surface: #ffe8f0; --depth: #eebcd3; }
+  #install:not([hidden]) { display: grid; z-index: 8; background: #2a164fba; }
+  #install .sheet { display: grid; justify-items: center; gap: 12px; padding: 15px; border-radius: 25px; background: #f2e8ff; border: 2px solid #fff; box-shadow: 0 8px 22px #21104185; }
+  #install ol { display: flex; align-items: center; gap: 9px; padding: 0; margin: 0; list-style: none; }
+  #install li { display: grid; place-items: center; width: 65px; height: 65px; border: 2px solid #fff; border-radius: 18px; color: #7755bb; background: #fff8eb; }
+  #install li svg { width: 49px; height: 49px; }
+  #collection:not([hidden]) { display: grid; z-index: 8; background: #2a164fba; }
+  #collection .sheet { display: flex; align-items: start; gap: 6px; max-width: 100%; max-height: 100%; overflow: auto; overscroll-behavior: contain; padding: 6px; border: 2px solid #fff; border-radius: 24px; background: #f7efff; box-shadow: 0 8px 22px #21104185; }
+  #collection .sheet, #collection .sheet * { touch-action: pan-y; }
+  #collectionActions { display: grid; gap: 4px; }
+  #collectionClose { --surface: #ffe8f0; --depth: #eebcd3; }
+  #allDrawings, #allColors { display: grid; gap: 4px; }
+  #allDrawings { grid-template-columns: repeat(6, auto); }
+  #allColors { grid-template-columns: repeat(8, auto); }
+  #allDrawings[hidden], #allColors[hidden] { display: none; }
+  #allDrawings button { --surface: #fff8ed; --depth: #e9ddda; --edge: #e8dbe8; }
+  #allDrawings button[aria-pressed="true"] { --surface: #fff0c7; --depth: #eace8d; --edge: #d49436; }
+  #allDrawings button svg { width: 89%; height: 84%; }
+  @container (max-width: 795px) {
+    .tools { gap: 4px; padding: 4px; }
+    .palette, .magic { gap: 3px; }
+    .magic { padding-left: 4px; }
+  }
+  @container (max-width: 719px) {
+    .palette { display: grid; grid-template-columns: repeat(4, auto); }
+    .magic { display: grid; grid-template-columns: repeat(2, auto); }
+    #progress { top: 50%; left: 1.8%; bottom: auto; right: auto; flex-direction: column; padding: 4px 3px; transform: translateY(-50%); }
+    .tools { padding: 4px 6px; border-radius: 22px; }
+  }
+  @supports not (container-type: inline-size) {
+    @media (max-width: 750px) {
+      .palette { display: grid; grid-template-columns: repeat(4, auto); }
+      .magic { display: grid; grid-template-columns: repeat(2, auto); }
+    }
+  }
+  @media (max-height: 480px) {
+    #app { padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: max(5px, env(safe-area-inset-bottom)); }
+    #layout { gap: 5px; }
+    .group, #picker { padding: 3px; border-radius: 18px; gap: 4px; }
+    button, .save-action { border-radius: 17px; }
+    #easel { box-shadow: 0 0 0 1px #d5bced, 0 3px 0 #c3a8e7, 0 7px 16px #6b40a528; }
+  }
+  @media (max-height: 355px) {
+    #layout { gap: 4px; }
+    .group { padding: 0; border: 0; }
+    .tools { padding: 2px 6px; border: 0; }
+    .palette { row-gap: 2px; }
+    #picker { padding: 2px; gap: 3px; }
+  }
+  @media (max-height: 570px) { #picker { display: none; } }
+  @media (orientation: landscape) and (max-height: 480px) {
+    #layout {
+      --rail-step: 65px; --reference-width: 124px; --reference-height: clamp(68px, 24dvh, 102px);
+      position: relative; grid-template-rows: minmax(0, 1fr) auto;
+    }
+    header { display: contents; }
+    #workspace { grid-template-columns: minmax(0, 1fr); padding-inline: 132px 63px; }
+    #workspace.free { padding-inline: 125px 63px; }
+    #modeTools, #paintChoice, #gameActions, #phoneTools { position: absolute; z-index: 2; }
+    #modeTools, #paintChoice, #phoneTools { left: 0; }
+    #modeTools { top: 0; }
+    #drawingGuide { position: absolute; left: 0; top: var(--rail-step); width: var(--reference-width); }
+    #gallery { height: var(--reference-height); aspect-ratio: auto; }
+    #paintChoice { top: calc(var(--rail-step) + var(--reference-height) + 4px); }
+    #layout.free #phoneTools { display: flex; top: var(--rail-step); }
+    #gameActions { right: 0; top: 0; flex-direction: column; }
+    #progress { top: 2%; left: 1.8%; bottom: auto; right: auto; flex-direction: row; padding: 3px 5px; transform: none; }
+  }
+  @media (orientation: landscape) and (max-height: 355px) {
+    #layout { --rail-step: 60px; --reference-width: 120px; }
+    #workspace { padding-inline: 123px 59px; }
+    #workspace.free { padding-inline: 119px 59px; }
+  }
+  @media (orientation: landscape) and (max-height: 320px) {
+    @container (max-width: 580px) {
+      #layout:not(.free) .tools { place-self: end; margin-right: 59px; }
+    }
+  }
+  @media (orientation: landscape) and (max-height: 370px) {
+    #collection { padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+    #collection .sheet { padding: 4px; }
+    #allColors { gap: 3px; }
+  }
+  @media (orientation: portrait) { #app { visibility: hidden; } #rotate { display: grid; } #collection:not([hidden]) { display: none; } }
+  @media (prefers-reduced-motion: reduce) { #rotate .phone { animation: none; transform: rotate(65deg); } #easel.celebrate { animation: none; } }
+</style>
+</head>
+<body>
+<main id="app" aria-label="小小蜡笔乐园">
+  <div id="layout">
+    <header>
+      <div id="modeTools" class="group" aria-label="画画模式">
+        <button id="modeColor" type="button" aria-label="趣味填色" aria-pressed="true" data-icon="book"></button>
+        <button id="modeFree" type="button" aria-label="自由涂鸦" aria-pressed="false" data-icon="free"></button>
+      </div>
+      <div id="paintChoice" class="group" aria-label="填色工具">
+        <button id="bucket" type="button" aria-label="油漆桶" aria-pressed="true" data-icon="bucket"></button>
+        <button id="pencil" type="button" aria-label="区域锁定画笔" aria-pressed="false" data-icon="pencil"></button>
+      </div>
+      <div id="gameActions" class="group" aria-label="作品工具">
+        <button id="mute" type="button" aria-label="静音" aria-pressed="false" data-icon="sound"></button>
+        <button id="clear" type="button" aria-label="长按一秒半清空作品" data-icon="trash"></button>
+        <button id="save" type="button" aria-label="保存作品" data-icon="camera"></button>
+      </div>
+      <div id="phoneTools" class="group" aria-label="手机工具">
+        <button id="fullscreen" type="button" aria-label="全屏或添加到主屏幕" data-icon="fullscreen"></button>
+      </div>
+    </header>
+    <section id="workspace" aria-label="画画桌">
+      <aside id="drawingGuide" aria-label="填色参考">
+        <button id="gallery" type="button" aria-label="选择线稿" aria-controls="collection" aria-expanded="false" aria-haspopup="dialog">
+          <span id="referenceArt" aria-hidden="true"></span>
+          <span id="referencePicker" data-icon="gallery" aria-hidden="true"></span>
+        </button>
+        <nav id="picker" aria-label="选择线稿"></nav>
+      </aside>
+      <div id="workArea">
+        <div id="easel">
+          <div id="board" aria-label="涂鸦画布">
+            <canvas id="paper" aria-hidden="true"></canvas>
+            <canvas id="ink" aria-hidden="true"></canvas>
+            <canvas id="lines" aria-hidden="true"></canvas>
+            <canvas id="effects" aria-hidden="true"></canvas>
+          </div>
+          <div id="progress" role="progressbar" aria-label="填色进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+        </div>
+      </div>
+    </section>
+    <footer class="tools" aria-label="魔法笔盒">
+      <div class="palette" id="palette" aria-label="蜡笔颜色"></div>
+      <div class="magic" aria-label="魔法工具">
+        <button id="rainbow" type="button" aria-label="彩虹渐变笔" aria-pressed="false" data-icon="rainbow"></button>
+        <button id="stamp" type="button" aria-label="魔法印章" aria-pressed="false" data-icon="stamp"></button>
+        <button id="eraser" type="button" aria-label="橡皮擦" aria-pressed="false" data-icon="eraser"></button>
+        <button id="moreColors" type="button" aria-label="查看全部蜡笔颜色" aria-haspopup="dialog" data-icon="colors"></button>
+      </div>
+    </footer>
+  </div>
+</main>
+<canvas id="party" aria-hidden="true"></canvas>
+<div id="rotate" role="img" aria-label="请把手机转成横屏">
+  <div class="bubble"><svg viewBox="0 0 120 120" aria-hidden="true">
+    <path d="M18 62a42 42 0 0 1 42-43m42 39a42 42 0 0 1-42 43" fill="none" stroke="#c1a2ed" stroke-width="6" stroke-linecap="round" stroke-dasharray="3 11"/>
+    <path d="m54 12 10 7-10 8m12 66-10 8 10 7" fill="none" stroke="#9163d2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <g class="phone">
+      <rect x="39" y="27" width="42" height="66" rx="9" fill="#a783e7" stroke="#493174" stroke-width="4"/>
+      <rect x="44" y="34" width="32" height="51" rx="6" fill="#fff4c8"/>
+      <path d="M53 59h.1m13.8 0h.1m-13 8q6 6 12 0" fill="none" stroke="#493174" stroke-width="3" stroke-linecap="round"/>
+      <path d="M56 31h8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+    </g>
+  </svg></div>
+</div>
+<div id="preview" role="dialog" aria-modal="true" aria-label="保存作品" hidden>
+  <div class="sheet">
+    <img id="exportImage" alt="可以长按保存的涂鸦作品">
+    <nav aria-label="保存操作">
+      <a id="saveDownload" class="save-action" aria-label="下载 PNG" data-icon="download" download="小小蜡笔.png"></a>
+      <button id="saveShare" type="button" aria-label="分享或存储图像" data-icon="share" hidden></button>
+      <button id="saveClose" type="button" aria-label="关闭作品预览" data-icon="close"></button>
+    </nav>
+  </div>
+</div>
+<div id="install" role="dialog" aria-modal="true" aria-label="在 Safari 点击分享，选择添加到主屏幕，开启作为网页 App 打开，然后点主屏幕上的图标" hidden>
+  <div class="sheet">
+    <ol aria-label="添加到主屏幕步骤">
+      <li aria-label="分享" data-icon="share"></li>
+      <li aria-label="添加到主屏幕" data-icon="addHome"></li>
+      <li aria-label="在主屏幕打开" data-icon="home"></li>
+    </ol>
+    <button id="installClose" type="button" aria-label="关闭全屏引导" data-icon="close"></button>
+  </div>
+</div>
+<div id="collection" role="dialog" aria-modal="true" aria-label="选择" hidden>
+  <div class="sheet">
+    <div id="allDrawings" aria-label="全部线稿" hidden></div>
+    <div id="allColors" aria-label="全部蜡笔颜色" hidden></div>
+    <div id="collectionActions">
+      <button id="collectionClose" type="button" aria-label="关闭选择面板" data-icon="close"></button>
+      <button id="collectionFullscreen" type="button" aria-label="全屏或添加到主屏幕" data-icon="fullscreen" hidden></button>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+
+// 工具图标都是内联矢量。统一描边和亮面，让不同功能在小尺寸也可辨认。
+const icons = {
+  gallery: `<rect x="5" y="7" width="31" height="29" rx="5" fill="#a8e5f6"/><rect x="11" y="12" width="32" height="29" rx="5" fill="#fff2d7"/><circle cx="34" cy="21" r="4" fill="#ffc75e"/><path d="m14 35 8-10 7 7 4-4 7 7" fill="none" stroke="#52b7a1" stroke-width="3"/>`,
+  fullscreen: `<rect x="10" y="9" width="28" height="30" rx="6" fill="#e3d3ff"/><path d="M18 21v-5h5m7 0h5v5m0 7v5h-5m-7 0h-5v-5" fill="none" stroke="#7551bd" stroke-width="3"/>`,
+  addHome: `<rect x="7" y="7" width="34" height="34" rx="8" fill="#bfeada"/><path d="M16 24h16M24 16v16" fill="none" stroke="#337c75" stroke-width="3.5"/>`,
+  home: `<rect x="11" y="3" width="26" height="42" rx="7" fill="#d3bbfa"/><rect x="15" y="9" width="18" height="29" rx="4" fill="#fff4c8" stroke="none"/><path d="m24 14 2.3 4.5 5 .7-3.6 3.6.8 5-4.5-2.4-4.5 2.4.8-5-3.6-3.6 5-.7Z" fill="#ffbd55" stroke-width="1.4"/>`,
+  colors: `<path d="M25 5C13 5 5 13 5 24c0 11 9 19 20 19 6 0 9-3 7-7-2-4 1-6 5-6 4 0 6-3 6-7C43 12 35 5 25 5Z" fill="#fff2d3"/><circle cx="15" cy="20" r="3.6" fill="#ff718b" stroke="none"/><circle cx="23" cy="13" r="3.6" fill="#ffc447" stroke="none"/><circle cx="33" cy="16" r="3.6" fill="#61c991" stroke="none"/><circle cx="14" cy="30" r="3.6" fill="#5aabf3" stroke="none"/><circle cx="23" cy="35" r="3.6" fill="#a77ae9" stroke="none"/>`,
+  book: `<path d="M4 10q11-5 20 1 9-6 20-1v28q-10-5-20 0-10-5-20 0Z" fill="#fff9e4"/><path d="M24 12v25" fill="none"/><path d="m13 15 2 4 5 .7-3.6 3.4.8 4.9-4.2-2.3-4.3 2.3.8-4.9-3.5-3.4 4.8-.7Z" fill="#ffc65c" stroke-width="1.6"/><path d="M30 18q4-2 8-1m-8 7q4-2 8-1m-8 7q4-2 8-1" fill="none" stroke="#ac78dc"/>`,
+  free: `<path d="M8 8h25l5 5v26H8Z" fill="#fffaf1"/><path d="M13 30q1-12 6-10 3 1 1 6-1 6 5 6 4 0 4-4" fill="none" stroke="#d88de8" stroke-width="3.2"/><path d="m25 28 2-8L39 6q2-2 4 0l1 1q2 2 0 4L32 26Z" fill="#59dbc6"/><path d="m25 28 2-8 5 6Z" fill="#ffd49c"/><path d="m36 9 5 5" fill="none"/>`,
+  bucket: `<path d="m8 23 16-15 15 16-15 15q-2 2-4 0L8 27q-2-2 0-4Z" fill="#81ddd3"/><path d="m24 8 15 16q-6 3-15-6-5-6 0-10Z" fill="#fff0ae"/><path d="M21 11q-5-8 1-9 4 0 8 6" fill="none"/><path d="M38 26q-5 7-5 10a5 5 0 0 0 10 0q0-3-5-10Z" fill="#ffb84c"/><path d="m13 24 8 9" fill="none" stroke="#e9fffa" stroke-width="3.5"/>`,
+  pencil: `<path d="m8 40 2-13L31 6q4-4 8 0l3 3q4 4 0 8L21 38Z" fill="#ffca59"/><path d="m10 27 11 11-13 2Z" fill="#ffe4aa"/><path d="m8 40 1-5 4 4Z" fill="#48315e"/><path d="m27 10 11 11" fill="none"/><path d="m14 25 11-11" fill="none" stroke="#fff2bd" stroke-width="3"/>`,
+  sound: `<path d="M6 18h7l10-9q2-1 2 2v26q0 3-2 2l-10-9H6q-2 0-2-2v-8q0-2 2-2Z" fill="#d6bcfb"/><path d="M31 17q8 7 0 14m5-19q13 12 0 24" fill="none" stroke="#7853bc"/>`,
+  silent: `<path d="M6 18h7l10-9q2-1 2 2v26q0 3-2 2l-10-9H6q-2 0-2-2v-8q0-2 2-2Z" fill="#d6bcfb"/><path d="m32 19 10 10m0-10L32 29" fill="none" stroke="#b44881" stroke-width="3"/>`,
+  trash: `<path d="m12 16 2 24q0 3 3 3h14q3 0 3-3l2-24Z" fill="#ffa6c4"/><path d="M9 14h30M19 13V9h10v4m-8 9v13m6-13v13" fill="none"/><path d="M16 18h16" stroke="#ffd9e5" fill="none"/>`,
+  camera: `<path d="M8 14h7l3-5h12l3 5h7q3 0 3 3v19q0 3-3 3H8q-3 0-3-3V17q0-3 3-3Z" fill="#81d8f3"/><circle cx="24" cy="26" r="9" fill="#f9f7ff"/><circle cx="24" cy="26" r="5" fill="#9c8dec"/><path d="M36 19h3m-28 0h2" stroke="#fff" stroke-width="3"/>`,
+  rainbow: `<path d="m7 37 22-22 7 7-22 22-7-1Z" fill="#a58cf2"/><path d="m29 15 7 7-6 6-7-7Z" fill="#63ddcb"/><path d="m34 4 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="#ffcb65" stroke-width="1.7"/><path d="M7 25q0-14 14-14" stroke="#f46b9a" stroke-width="3.3" fill="none"/><path d="M12 25q0-9 9-9" stroke="#ffb24c" stroke-width="3" fill="none"/><path d="M17 25q0-4 4-4" stroke="#63c6d7" stroke-width="3" fill="none"/><path d="m42 27 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="#ffdc75" stroke-width="1.4"/>`,
+  stamp: `<path d="M12 25h24l4 9v4H8v-4Z" fill="#ffadbe"/><path d="M18 25q4-5 0-10-4-6 1-9 5-3 10 0 5 3 1 9-4 5 0 10Z" fill="#ffcc5f"/><path d="M8 35h32v5H8Z" fill="#f688ac"/><path d="m22 28 2-1 2 1-2 3Z" fill="#fff2ce" stroke="none"/>`,
+  eraser: `<path d="M7 27 25 9q3-3 6 0l9 9q3 3 0 6L23 41H16L7 33q-3-3 0-6Z" fill="#feaaca"/><path d="m7 27 6-6 17 13-7 7H16l-9-8q-3-3 0-6Z" fill="#ded0ff"/><path d="m23 15 4-4m5 28h10" fill="none" stroke="#fff8ff" stroke-width="3"/>`,
+  download: `<path d="M7 29v10h34V29" fill="#b1e8df"/><path d="M24 7v24m-8-8 8 8 8-8" fill="none" stroke="#398f86" stroke-width="4"/>`,
+  share: `<path d="M17 20H9v22h30V20h-8" fill="#c5eafa"/><path d="M24 30V6m-8 8 8-8 8 8" fill="none" stroke="#526aaa" stroke-width="3.5"/>`,
+  close: `<path d="m13 13 22 22m0-22L13 35" fill="none" stroke="#b04987" stroke-width="5"/>`
+};
+
+const $ = id => document.getElementById(id);
+const icon = name => `<svg viewBox="0 0 48 48" fill="none" stroke="#453057" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
+for (const button of document.querySelectorAll('[data-icon]')) button.innerHTML = icon(button.dataset.icon);
+$('clear').insertAdjacentHTML('beforeend', `<svg class="hold-ring" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25" pathLength="100" fill="none" stroke="#ec4885" stroke-width="3.3" stroke-linecap="round" transform="rotate(-90 28 28)"/></svg>`);
+
+// 线稿编辑指南：所有坐标共用 720 × 390 画纸。每个闭合 SVG 路径是一个可填色区域，
+// 按从后到前排列。第三列为 false 时，该区域可涂色但不计入主要色块进度。
+// 颜色只用于关卡缩略图。marks 只画线条，dots 只画深色装饰，它们始终在作品最上层。
+const W = 720, H = 390;
+const FULL_PAPER = { x: 0, y: 0, width: W, height: H };
+const OUTLINE = '#392c53', PAPER = '#fffcf5', EMPTY = '#fffefa';
+const drawings = [
+  {
+    title: '消防车', thumb: '105 64 550 311',
+    view: { x: 102, y: 64, width: 553, height: 310 },
+    regions: [
+      ['M229 136l275-56q15-3 18 11l4 16-292 60Z', '#ffc36b'],
+      ['M254 143l9 21m28-28 9 20m28-29 8 20m27-28 8 21m27-29 8 20m26-27 8 20m27-28 8 21m27-29 8 21', '#fff', false, 'mark'],
+      ['M471 152v-17q0-16 16-16t16 16v17Z', '#ffc84e', false],
+      ['M153 161q0-14 14-14h374q24 0 39 22l44 61q12 17 12 47v28H124v-95q0-43 29-49Z', '#ff6c7d'],
+      ['M442 148h100q24 0 39 22l43 60q12 17 12 47v28H442Z', '#f694a2'],
+      ['M470 173h68q12 0 23 14l34 46H470Z', '#9ee4f7'],
+      ['M151 180h260v77H151Z', '#ffadbb'],
+      ['M130 265h43q8 0 8 8v8q0 8-8 8h-43Z', '#ffb351', false],
+      ['M606 255h28l2 26h-34q-6 0-6-7v-8q0-11 10-11Z', '#ffdd73', false],
+      ['M132 293h493q15 0 15 12t-15 12H132q-14 0-14-12t14-12Z', '#c7c7ed', false],
+      ['M231 283a40 40 0 1 1 0 80 40 40 0 1 1 0-80Z', '#8577a3'],
+      ['M231 306a17 17 0 1 1 0 34 17 17 0 1 1 0-34Z', '#f6b5d3', false],
+      ['M533 283a40 40 0 1 1 0 80 40 40 0 1 1 0-80Z', '#8577a3'],
+      ['M533 306a17 17 0 1 1 0 34 17 17 0 1 1 0-34Z', '#f6b5d3', false]
+    ], marks: ['M190 202h59m-59 18h81m-81 18h54m239 17h30', 'M469 104l-8-11m26 4V84m17 19 9-10'],
+    dots: ['M365 198c-6-7-12-4-12 2 0 6 9 11 12 14 4-3 13-8 13-14 0-6-7-9-13-2Z']
+  },
+  {
+    title: '小恐龙', thumb: '112 31 510 337', regions: [
+      ['M231 197q-3-52 30-76 23 9 29 45 1-58 38-78 21 16 18 55 12-44 50-54 16 24 5 58Z', '#a58bf1'],
+      ['M285 300q-6 27 0 48h-53q-14 0-10-14l16-46Z', '#67c699'],
+      ['M416 292q-1 25 12 48 4 8-8 8h-48q-12 0-15-11l-9-37Z', '#67c699'],
+      ['M129 235q56 34 104-10 39-36 83-53 33-12 63-9 3-70 61-100 61-31 111 17 27 24 27 58 44-3 48 32 6 53-89 58-30 3-61-3-3 105-98 105-65 1-122-10-77-12-118-58-22-26-9-27Z', '#8fe2a7'],
+      ['M298 309q89 11 133-29 25-22 27-58l18 3q-3 105-98 105-49 1-83-5Z', '#fff0a2'],
+      ['M310 290q-8 19-3 44 3 13-11 13h-54q-13 0-11-11 4-25 27-52 18-9 41 6Z', '#8fe2a7'],
+      ['M462 287q1 31 14 48 9 13-7 13h-49q-15 0-17-15l-4-15q35-4 63-31Z', '#8fe2a7'],
+      ['M478 133a19 23 0 1 1 0 46 19 23 0 1 1 0-46Z', '#fffefa', false],
+      ['M548 146a16 21 0 1 1 0 42 16 21 0 1 1 0-42Z', '#fffefa', false],
+      ['M364 198a11 11 0 1 1 0 22 11 11 0 1 1 0-22Z', '#f5bb75', false],
+      ['M330 216a8 8 0 1 1 0 16 8 8 0 1 1 0-16Z', '#f5bb75', false]
+    ], marks: ['M535 199q16 16 39 1', 'M248 336v8m15-6v8m169-7v7m15-8v8'],
+    dots: ['M483 145a7 11 0 1 1 0 22 7 11 0 1 1 0-22Z','M551 155a6 10 0 1 1 0 20 6 10 0 1 1 0-20Z','M604 164a3.3 3.3 0 1 1 0 6.6 3.3 3.3 0 1 1 0-6.6Z']
+  },
+  {
+    title: '太阳和彩虹', thumb: '89 31 542 324', regions: [
+      ['M125 300c0-113 82-191 195-191s195 78 195 191h-36c0-92-66-156-159-156s-159 64-159 156Z', '#ff8096'],
+      ['M161 300c0-92 66-156 159-156s159 64 159 156h-36c0-71-51-121-123-121s-123 50-123 121Z', '#ffbc68'],
+      ['M197 300c0-71 51-121 123-121s123 50 123 121h-35c0-51-35-86-88-86s-88 35-88 86Z', '#ffe17a'],
+      ['M232 300c0-51 35-86 88-86s88 35 88 86h-34c0-31-21-51-54-51s-54 20-54 51Z', '#87ddae'],
+      ['M266 300c0-31 21-51 54-51s54 20 54 51h-29q0-24-25-24t-25 24Z', '#9cabff'],
+      ['M533 63a69 69 0 1 1 0 138 69 69 0 1 1 0-138Z', '#ffd66a'],
+      ['M120 328q-24-3-24-25 0-24 24-24 2-30 31-30 19 0 28 17 14-8 28 4 9 8 10 20 23-3 25 16 3 22-24 22Z', '#b7e7fa'],
+      ['M460 329q-25 0-25-21 0-16 18-21-4-28 27-32 17-3 28 12 9-12 25-8 22 4 22 27 25-3 26 20 1 23-25 23Z', '#cbc6fa']
+    ], marks: ['M533 44V30m0 187v15m87-100h17m-202 0h13m147-61 10-12m-145 0 11 12m124 123 10 12','M522 149q11 14 22 0'],
+    dots: ['M509 129a4 6 0 1 1 0 12 4 6 0 1 1 0-12Z','M556 129a4 6 0 1 1 0 12 4 6 0 1 1 0-12Z']
+  },
+  {
+    title: '大苹果', thumb: '199 32 328 329', regions: [
+      ['M353 136q13-41-14-73-8-9 2-17 8-5 15 2 35 35 18 90Z', '#c38b68'],
+      ['M368 117q38-73 110-62-6 71-110 62Z', '#86dca2'],
+      ['M361 145q-46-46-94-20-53 20-55 91-2 70 55 119 27 22 59 13 32-14 63 0 37 10 63-18 60-62 53-127-6-66-56-81-44-13-88 23Z', '#fa7c89'],
+      ['M250 183q8-19 25-28 7-4 11 3 3 6-4 11-11 8-15 21-4 10-12 7-8-3-5-14Z', '#ffbaca', false]
+    ], marks: ['M379 110q34-31 69-42', 'M334 241q26 33 51 0'],
+    dots: ['M308 215a5 8 0 1 1 0 16 5 8 0 1 1 0-16Z', 'M410 215a5 8 0 1 1 0 16 5 8 0 1 1 0-16Z']
+  },
+  {
+    title: '小猫咪', thumb: '156 36 413 325', regions: [
+      ['M432 322q28 18 60 7 54-17 48-60-2-19-19-15-15 3-13 22-1 20-57 17Z', '#f0a66d'],
+      ['M264 326q-2-98 96-99t99 99q-42 21-99 21t-96-21Z', '#ffd896'],
+      ['M324 311q12-24 36-24t36 24q10 17 4 29-41 11-81 0-6-12 5-29Z', '#fff0c8'],
+      ['M218 134q-13-54-4-86 50 7 95 60 23-8 51-8t51 8q45-53 95-60 9 32-4 86 29 40 23 79-10 79-165 79t-165-79q-6-39 23-79Z', '#ffc78f'],
+      ['M230 122q-7-32-3-57 30 13 52 44Z', '#f7a4b5'],
+      ['M490 122q7-32 3-57-30 13-52 44Z', '#f7a4b5'],
+      ['M259 320q1-21 27-21 28 0 28 27 0 15-26 15t-29-21Z', '#ffc78f', false],
+      ['M406 326q0-27 28-27 26 0 27 21 0 21-29 21-26 0-26-15Z', '#ffc78f', false],
+      ['M344 210q-1-6 16-6t16 6q-5 12-16 12t-16-12Z', '#fb9eb4', false]
+    ], marks: ['M301 183q11-13 23 0m72 0q12-13 23 0','M360 222v9q-10 15-26 3m26-3q10 15 26 3','M189 198l49 13m-50 15 49 1m295-29-49 13m50 15-49 1','M350 115l2 16m17-16-2 16'],
+    dots: []
+  },
+  {
+    title: '生日蛋糕', thumb: '142 31 435 327', regions: [
+      ['M176 305h368q18 0 18 13-1 18-41 24-70 9-161 9t-162-9q-39-6-40-24 0-13 18-13Z', '#a8dff6'],
+      ['M199 228q0-36 161-36t161 36v73q-5 29-161 29t-161-29Z', '#ffbf8f'],
+      ['M199 225q0-35 161-35t161 35v24q-15 32-39 18-16-13-36 0-24 15-46 3-22-15-44 0-23 13-46 0-22-15-43 0-19 13-39 0-10-8-29-11Z', '#f3a0c9'],
+      ['M244 167q0-29 116-29t116 29v54q-2 24-116 24t-116-24Z', '#ffd874'],
+      ['M244 165q0-30 116-30t116 30v26q-14 20-30 8-14-12-30 2-18 13-38 1-18-12-34 0-18 14-37 0-15-10-28 1-17 12-35-6Z', '#f5a1b3'],
+      ['M285 110h25v48q-12 8-25 0Z', '#88d8e8', false],
+      ['M347 90h26v69q-13 8-26 0Z', '#ab9cf0'],
+      ['M411 110h25v48q-13 8-25 0Z', '#8fdfb5', false],
+      ['M297 69q-22 19-13 30 5 7 13 7 16 0 16-14-1-10-16-23Z', '#ffd074'],
+      ['M360 39q-24 24-14 36 5 8 14 8 17 0 17-15-2-13-17-29Z', '#ffbb68'],
+      ['M424 69q-22 19-13 30 5 7 13 7 16 0 16-14-1-10-16-23Z', '#ffd074']
+    ], marks: ['M287 127l19-8m-19 23 19-8m45-24 19-8m-19 26 19-9m-19 27 19-10m43-8 19-8m-19 23 19-8','M233 291l8 4m52 6 8 3m112-2 8-3m53-7 8-4','M348 291q12 14 24 0'],
+    dots: ['M331 282a3.5 5 0 1 1 0 10 3.5 5 0 1 1 0-10Z','M389 282a3.5 5 0 1 1 0 10 3.5 5 0 1 1 0-10Z']
+  },
+  {
+    title: '笑脸气球', thumb: '112 26 500 331', regions: [
+      ['M280 221c-23-32-42-75-42-107 0-44 28-74 66-74 39 0 67 30 67 74 0 39-30 91-58 120q-6 8-16 0Z', '#fa7791'],
+      ['M476 216c-34-25-61-68-61-107 0-39 25-65 62-65s65 26 65 65c0 40-22 81-52 108q-7 7-14-1Z', '#a099fc'],
+      ['M352 267c-42-35-69-80-69-127 0-53 33-88 77-88s77 35 77 88c0 47-27 92-69 127q-8 6-16 0Z', '#ffd062'],
+      ['M346 278l14-12 14 12q-13 10-28 0Z', '#ff995e', false]
+    ], marks: ['M301 236q-39 27 1 56t34 58m147-132q35 31-8 67t-47 59m-68-64q-22 26 2 45t20 29','M344 168q16 20 32 0'],
+    dots: ['M330 145a5 8 0 1 1 0 16 5 8 0 1 1 0-16Z','M391 145a5 8 0 1 1 0 16 5 8 0 1 1 0-16Z']
+  },
+  {
+    title: '黄色校车', thumb: '88 62 544 289', view: { x: 87, y: 64, width: 548, height: 287 }, regions: [
+      ['M127 93h371q28 0 42 23l43 66q8 12 27 18l9 3v84H105V127q0-34 22-34Z', '#ffd46a'],
+      ['M131 117h88v87h-88Z', '#afe9fb'],
+      ['M242 117h88v87h-88Z', '#afe9fb'],
+      ['M353 117h76v148h-76Z', '#fff0b8'],
+      ['M369 131h44v64h-44Z', '#afe9fb', false],
+      ['M452 117h44q16 0 25 15l40 66H452Z', '#a8e7fa'],
+      ['M106 259h512q14 0 14 17t-14 17H106q-14 0-14-17t14-17Z', '#f1a377', false],
+      ['M209 246a40 40 0 1 1 0 80 40 40 0 1 1 0-80Z', '#897bab'],
+      ['M209 271a15 15 0 1 1 0 30 15 15 0 1 1 0-30Z', '#d9c9f5', false],
+      ['M510 246a40 40 0 1 1 0 80 40 40 0 1 1 0-80Z', '#897bab'],
+      ['M510 271a15 15 0 1 1 0 30 15 15 0 1 1 0-30Z', '#d9c9f5', false]
+    ], marks: ['M130 224h190m-190 15h169m210-15h32m-154 16h15','M579 224h27v16h-27'], dots: []
+  },
+  {
+    title: '彩尾小鱼', thumb: '99 34 518 320', regions: [
+      ['M237 203q-53-80-126-83l24 81-26 77q84 3 131-60Z', '#ffc46e'],
+      ['M315 129q28-81 132-65l-19 91Z', '#af9aff'],
+      ['M338 267q34 54 106 50l4-64Z', '#af9aff'],
+      ['M218 198q59-95 212-88 107 6 160 90-50 86-171 90-144 4-201-92Z', '#81dbeb'],
+      ['M431 111q-43 87-4 179 115-6 163-90-54-84-159-89Z', '#ffdc81'],
+      ['M330 196q-50-38-76-8-12 15 26 43 21 16 50-35Z', '#72cea3'],
+      ['M484 158a23 29 0 1 1 0 58 23 29 0 1 1 0-58Z', '#fffefa', false],
+      ['M585 85a18 18 0 1 1 0 36 18 18 0 1 1 0-36Z', '#b7e6f9', false],
+      ['M549 53a10 10 0 1 1 0 20 10 10 0 1 1 0-20Z', '#b7e6f9', false]
+    ], marks: ['M534 220q14 9 26-3', 'M145 160l46 27m-42 55 43-22'],
+    dots: ['M491 171a7 13 0 1 1 0 26 7 13 0 1 1 0-26Z']
+  },
+  {
+    title: '慢慢小乌龟', thumb: '105 52 505 290', regions: [
+      ['M169 246q-35-19-49 10 18 21 57 14Z', '#91d9a7'],
+      ['M239 256q-39 32-20 56 26 12 55-11l25-34Z', '#87d3a0'],
+      ['M423 265l11 36q28 28 56 8 15-19-27-55Z', '#87d3a0'],
+      ['M444 197q18-76 83-79 64-3 70 55 9 47-56 57l-87 20Z', '#8bdcaa'],
+      ['M155 246q20-151 161-158 151-8 168 158l-26 32H180Z', '#ffd478'],
+      ['M206 229q26-96 109-112 85 10 117 112-46 24-112 24-74 0-114-24Z', '#8ed2a4'],
+      ['M268 185l44-39 46 38-17 50h-57Z', '#c2e68e'],
+      ['M166 246q159 29 308 0l-8 28q-76 27-154 27-75 0-138-27Z', '#ffc482']
+    ], marks: ['M320 117l-8 29m-106 83 78 5m148-5-91 5','M548 192q15 9 27-3'], dots: ['M535 160a6 9 0 1 1 0 18 6 9 0 1 1 0-18Z']
+  },
+  {
+    title: '花翅蝴蝶', thumb: '132 34 456 324', regions: [
+      ['M346 193q-58-129-151-107-66 16-45 97 16 62 111 50-59 34-29 81 31 47 93-9 33-30 43-74Z', '#ff8fb5'],
+      ['M374 193q58-129 151-107 66 16 45 97-16 62-111 50 59 34 29 81-31 47-93-9-33-30-43-74Z', '#b69afa'],
+      ['M224 118q56 4 62 48 3 39-46 39-46 0-51-40-3-40 35-47Z', '#ffd274'],
+      ['M496 118q-56 4-62 48-3 39 46 39 46 0 51-40 3-40-35-47Z', '#81dbc5'],
+      ['M268 258a17 21 35 1 1 0 42 17 21 35 1 1 0-42Z', '#ffe1a1', false],
+      ['M452 258a17 21-35 1 1 0 42 17 21-35 1 1 0-42Z', '#ffd58a', false],
+      ['M360 161q25 0 25 54 0 72-25 72t-25-72q0-54 25-54Z', '#ffcf7e'],
+      ['M360 113a31 31 0 1 1 0 62 31 31 0 1 1 0-62Z', '#fff0a4']
+    ], marks: ['M346 116Q321 67 309 76m65 40q25-49 37-40','M352 149q8 10 16 0'], dots: ['M348 134h5v6h-5Zm19 0h5v6h-5Z']
+  },
+  {
+    title: '星际小火箭', thumb: '170 20 380 347', regions: [
+      ['M333 228q-52-10-62 48l-4 31 68-34Z', '#ffa57e'],
+      ['M387 228q52-10 62 48l4 31-68-34Z', '#ffa57e'],
+      ['M344 283q-14 28 16 66 30-38 16-66Z', '#ffc861'],
+      ['M360 37q70 47 72 127 3 67-33 112h-78q-36-45-33-112 2-80 72-127Z', '#a696f7'],
+      ['M360 37q36 22 56 64H304q20-42 56-64Z', '#f879a6'],
+      ['M360 134a38 38 0 1 1 0 76 38 38 0 1 1 0-76Z', '#90ddf5'],
+      ['M317 253h86l-9 25h-68Z', '#76d8be'],
+      ['M202 129l9 19 21 3-15 15 3 21-18-10-19 10 4-21-15-15 21-3Z', '#ffd674', false],
+      ['M505 90l8 17 18 3-13 13 3 18-16-9-16 9 3-18-13-13 18-3Z', '#ffe498', false]
+    ], marks: ['M339 165q6-13 19-15m16 28 9-10','M249 65h14m-7-7v14m235 163h17m-8-8v16'], dots: []
+  },
+  {
+    title: '海上小帆船', thumb: '125 31 468 310', regions: [
+      ['M185 248h355l-36 54q-11 16-31 16H252q-20 0-31-16Z', '#ffa080'],
+      ['M343 64q-43 113-130 164h130Z', '#ffd477'],
+      ['M363 89q45 19 117 139H363Z', '#9ce1f8'],
+      ['M364 50l62 14-62 25Z', '#f58db0', false],
+      ['M210 275h310l-13 21H223Z', '#9bded3', false],
+      ['M514 80a29 29 0 1 1 0 58 29 29 0 1 1 0-58Z', '#ffcb64', false]
+    ], marks: ['M352 51v197','M137 324q30-23 59 0t59 0m196 0q30-23 59 0t59 0','M481 71l-7-7m39-9v-10m30 25 9-9m3 48h12'], dots: []
+  },
+  {
+    title: '卷耳小兔', thumb: '166 22 394 337', regions: [
+      ['M286 161q-60-53-51-111 4-31 31-22 54 18 62 126Z', '#f9d9ee'],
+      ['M386 149q-2-85 48-112 37-19 46 14 10 43-54 113Z', '#f9d9ee'],
+      ['M270 60q-9 35 25 72l13-13q-17-47-38-59Z', '#f99dbd', false],
+      ['M445 63q-26 12-37 63l16 7q29-37 21-70Z', '#f99dbd', false],
+      ['M274 269q-30 21-28 59 18 19 114 19t114-19q2-38-28-59Z', '#fff1ce'],
+      ['M360 137q107 0 125 77 20 83-125 83t-125-83q18-77 125-77Z', '#ffe4f2'],
+      ['M350 221q0-4 10-4t10 4q-3 9-10 11-7-2-10-11Z', '#e791b1', false],
+      ['M260 227a16 11 0 1 1 32 0 16 11 0 1 1-32 0ZM428 227a16 11 0 1 1 32 0 16 11 0 1 1-32 0Z', '#ffb8ca', false]
+    ], marks: ['M360 231v6q-7 12-20 8m20-8q7 12 20 8','M294 326q6-15 23-17m109 17q-6-15-23-17'],
+    dots: ['M312 197a6 10 0 1 1 0 20 6 10 0 1 1 0-20Z','M408 197a6 10 0 1 1 0 20 6 10 0 1 1 0-20Z']
+  },
+  {
+    title: '围巾小熊', thumb: '153 44 414 313', regions: [
+      ['M244 68a48 48 0 1 1 0 96 48 48 0 1 1 0-96Z', '#e0a87f'],
+      ['M476 68a48 48 0 1 1 0 96 48 48 0 1 1 0-96Z', '#e0a87f'],
+      ['M243 89a25 25 0 1 1 0 50 25 25 0 1 1 0-50Z', '#f3ccab', false],
+      ['M477 89a25 25 0 1 1 0 50 25 25 0 1 1 0-50Z', '#f3ccab', false],
+      ['M258 263h204q31 19 33 63-60 21-135 21t-135-21q2-44 33-63Z', '#dca982'],
+      ['M360 97q155 0 155 99 0 97-155 97t-155-97q0-99 155-99Z', '#e8b187'],
+      ['M360 203q57 0 57 36 0 31-57 31t-57-31q0-36 57-36Z', '#fff0cc'],
+      ['M247 278q91 31 225 1l2 30q-123 27-226-2Z', '#f88eac'],
+      ['M416 302q19-5 41-11l9 51-43 8Z', '#f88eac'],
+      ['M344 224q0-7 16-7t16 7q-6 12-16 12t-16-12Z', '#b07562', false]
+    ], marks: ['M360 236v5q-7 12-18 8m18-8q7 12 18 8','M430 334l31-6'],
+    dots: ['M305 185a6 9 0 1 1 0 18 6 9 0 1 1 0-18Z','M415 185a6 9 0 1 1 0 18 6 9 0 1 1 0-18Z']
+  },
+  {
+    title: '甜筒冰淇淋', thumb: '186 0 350 358', regions: [
+      ['M264 184h192l-80 146q-16 27-32 0Z', '#ffce81'],
+      ['M250 156q-17-76 57-91 12-28 53-28 42 0 53 28 74 15 57 91 30 14 11 44-11 17-32 17h-34q-17 0-25-18-15 19-30 19-17 0-30-19-9 18-25 18h-33q-22 0-32-17-19-30 10-44Z', '#fca6cd'],
+      ['M360 39q-13-28 7-32 12-3 23 5-12 4-13 12 16 3 16 19 0 21-27 21-22-2-22-16 0-11 16-9Z', '#ff748c', false],
+      ['M268 161q39-5 59 12 10-16 33-16t33 16q22-17 59-12 16 4 23 15 7 20-21 25h-32q-16-1-27-16-17 18-35 18t-34-18q-15 15-28 16h-32q-20-6-19-18 4-16 21-22Z', '#d0b3ff']
+    ], marks: ['M304 231l70 68m-43-75 61 48m-43 45 52-57m-73 25 54-57','M321 122q9 10 18 0m42 0q9 10 18 0','M350 141q10 9 20 0'], dots: []
+  },
+  {
+    title: '池塘小鸭', thumb: '121 37 482 309', regions: [
+      ['M181 198q59 34 112 26-10-26 0-61 16-69 86-75 71-6 102 55 14 27 7 62 42 13 55 49 10 41-57 67-54 21-151 14-113-9-160-68-24-30 6-69Z', '#ffd766'],
+      ['M470 157q38 3 65 2 28-1 30 15-3 24-78 35-17-12-17-52Z', '#ffae65'],
+      ['M247 243q53-23 111-4 51 16 69 56-77 40-172-6-37-18-8-46Z', '#ffeca2'],
+      ['M391 140a18 23 0 1 1 0 46 18 23 0 1 1 0-46Z', '#fffefa', false],
+      ['M178 78a17 17 0 1 1 0 34 17 17 0 1 1 0-34Z', '#a1e2f6', false],
+      ['M142 129a10 10 0 1 1 0 20 10 10 0 1 1 0-20Z', '#a1e2f6', false]
+    ], marks: ['M310 110q2-35 29-42-3 17 4 26 11-28 35-29-8 11-10 23','M483 187q39-3 62-13','M223 338q19-10 38 0t38 0m190 0q19-10 38 0t38 0'],
+    dots: ['M398 151a6 12 0 1 1 0 24 6 12 0 1 1 0-24Z']
+  },
+  {
+    title: '晴雨小伞', thumb: '136 34 453 320', regions: [
+      ['M349 194h23v111q0 16 15 16 17 0 17-19h20q0 40-37 40-38 0-38-37Z', '#a18adb'],
+      ['M151 212Q180 76 360 72q-87 42-99 140-55-27-110 0Z', '#ff95af'],
+      ['M261 212q12-98 99-140 87 42 99 140-50-29-99 0-50-29-99 0Z', '#ffd66d'],
+      ['M459 212q-12-98-99-140 180 4 209 140-55-27-110 0Z', '#90d8ee'],
+      ['M349 76l4-27q7-17 14 0l4 27Z', '#9d8fea', false],
+      ['M206 242q-25 29-13 42 5 7 13 7 17 0 17-16-1-12-17-33Z', '#9ee1f7', false],
+      ['M512 241q-25 27-13 41 6 8 13 8 17 0 17-16-1-13-17-33Z', '#a8dcfc', false]
+    ], marks: ['M306 159q9-11 22-11m61 0q13 0 22 11','M347 176q13 16 26 0'],
+    dots: ['M321 156h6v8h-6Zm72 0h6v8h-6Z']
+  }
+];
+
+const starD = 'M0-14 4-5l10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z';
+const starPath = new Path2D(starD);
+const stampPaths = [
+  { shape: starPath },
+  { shape: new Path2D('M0 13C-2 11-14 4-14-4c0-8 10-11 14-4 4-7 14-4 14 4C14 4 2 11 0 13Z') },
+  { shape: new Path2D('M0-9c-5-11-14-4-10 2-12 0-10 12 0 9-4 12 9 13 10 4 1 9 14 8 10-4 10 3 12-9 0-9 4-6-5-13-10-2Z'), face: new Path2D('M0-4a4 4 0 1 1 0 8 4 4 0 1 1 0-8Z') },
+  { shape: new Path2D('M2-12v17c0 5-7 9-12 6-5-3-1-9 5-9l3 .3v-16l15-3v6Z') },
+  { shape: new Path2D('M0-13a13 13 0 1 1 0 26 13 13 0 1 1 0-26Z'), face: new Path2D('M-5-4h.1m9.9 0h.1M-5 3q5 6 10 0') }
+];
+const colors = [
+  ['红色', '#f94760'], ['黄色', '#ffca3a'], ['蓝色', '#3095ee'], ['绿色', '#33c879'],
+  ['橙色', '#ff8a36'], ['紫色', '#9262e7'], ['粉色', '#ef70ad'], ['棕色', '#af704d'],
+  ['樱桃红', '#d82a4d'], ['西瓜红', '#f86971'], ['珊瑚色', '#ff816f'], ['桃杏色', '#ffa98e'],
+  ['橘红色', '#f86129'], ['杏黄色', '#ffb757'], ['柠檬黄', '#f7e74f'], ['黄绿色', '#c1dc43'],
+  ['嫩叶绿', '#8ad15a'], ['森林绿', '#248755'], ['薄荷绿', '#80e4af'], ['湖水绿', '#36cbb6'],
+  ['青色', '#28bbd7'], ['天蓝色', '#80ccf6'], ['宝石蓝', '#2966d3'], ['深蓝色', '#36478d'],
+  ['薰衣草紫', '#b7a0f2'], ['葡萄紫', '#713fba'], ['玫红色', '#d64e91'], ['浅粉色', '#ffb9d5'],
+  ['卡其色', '#deba85'], ['巧克力色', '#80513a'], ['灰色', '#a3a0ae'], ['深灰色', '#4e4a5e']
+];
+const markContext = document.createElement('canvas').getContext('2d');
+const sampleCanvas = document.createElement('canvas');
+const SAMPLE_STEP = 6;
+sampleCanvas.width = W / SAMPLE_STEP;
+sampleCanvas.height = H / SAMPLE_STEP;
+const sampleContext = sampleCanvas.getContext('2d', { willReadFrequently: true });
+
+function prepareDrawing(drawing, index) {
+  const parts = drawing.regions.map(([d, preview, major = true, kind]) => {
+    const path = new Path2D(d);
+    const inverse = new Path2D();
+    inverse.rect(-2, -2, W + 4, H + 4);
+    inverse.addPath(path);
+    return { d, preview, major, path, inverse, decorative: kind === 'mark', above: [] };
+  });
+  const areas = parts.filter(part => !part.decorative);
+  areas.forEach((part, i) => { part.above = areas.slice(i + 1); });
+  const thumbnail = document.createElement('button');
+  const inlineParts = parts.map(part => `<path d="${part.d}" fill="${part.decorative ? 'none' : part.preview}"/>`).join('');
+  const inlineMarks = drawing.marks.map(d => `<path d="${d}" fill="none"/>`).join('');
+  const inlineDots = drawing.dots.map(d => `<path d="${d}" fill="${OUTLINE}" stroke="none"/>`).join('');
+  thumbnail.type = 'button';
+  thumbnail.dataset.drawing = index;
+  thumbnail.setAttribute('aria-label', drawing.title);
+  thumbnail.innerHTML = `<svg viewBox="${drawing.thumb}" stroke="${OUTLINE}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inlineParts}${inlineMarks}${inlineDots}</svg>`;
+  $('allDrawings').append(thumbnail);
+  return { thumbnail, parts, areas, view: drawing.view || FULL_PAPER, marks: drawing.marks.map(d => new Path2D(d)), dots: drawing.dots.map(d => new Path2D(d)), coverage: 0, celebrated: false };
+}
+
+const sheets = drawings.map(prepareDrawing);
+const blank = { parts: [], areas: [], coverage: 0, celebrated: false };
+const swatches = colors.map(([name, wax], index) => {
+  const button = document.createElement('button');
+  button.className = 'swatch';
+  button.type = 'button';
+  button.dataset.color = index;
+  button.setAttribute('aria-label', `选${name}蜡笔`);
+  button.style.setProperty('--wax', wax);
+  button.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="m11 34 2-9L31 7l9 9-18 18-9 3Z" fill="#ffffff77" stroke="#fff9" stroke-width="1.8" stroke-linejoin="round"/><path d="m13 25 9 9m4-22 9 9m-19 4 12-12" fill="none" stroke="#fffc" stroke-linecap="round" stroke-width="1.8"/></svg>`;
+  $('allColors').append(button);
+  return button;
+});
+for (let i = 0; i < 5; i++) {
+  $('progress').insertAdjacentHTML('beforeend', `<svg viewBox="-15 -15 30 30" aria-hidden="true"><path d="${starD}" fill="currentColor"/></svg>`);
+}
+
+const board = $('board'), easel = $('easel'), workArea = $('workArea');
+const paper = $('paper'), ink = $('ink'), lines = $('lines'), effects = $('effects'), party = $('party');
+const paperContext = paper.getContext('2d', { alpha: false });
+const inkContext = ink.getContext('2d');
+const lineContext = lines.getContext('2d');
+const effectsContext = effects.getContext('2d');
+const partyContext = party.getContext('2d');
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const phoneLayout = matchMedia('(orientation: landscape) and (max-height: 480px)');
+let selectedDrawing = 0, colorIndex = 0, mode = 'color', tool = 'bucket', lastColorTool = 'bucket', lastFreeTool = 'pencil';
+let surface = sheets[0], surfaceDensity = 1, shownView = FULL_PAPER;
+let activeStroke = null, mouseId = null, rainbowHue = 0;
+let needsInk = false, progressDirty = false, sampledAt = -Infinity, frameId = 0;
+let animatedStamps = [], sparks = [], confetti = [];
+
+function press(button, selected) { button.setAttribute('aria-pressed', String(selected)); }
+function updateProgress() {
+  $('progress').setAttribute('aria-valuenow', String(Math.round(surface.coverage * 100)));
+  const stars = surface.coverage > .8 ? 5 : Math.min(4, Math.floor(surface.coverage * 5));
+  [...$('progress').children].forEach((item, index) => item.classList.toggle('lit', index < stars));
+}
+function updateUI() {
+  const isColor = mode === 'color';
+  press($('modeColor'), isColor);
+  press($('modeFree'), !isColor);
+  $('drawingGuide').hidden = !isColor;
+  $('paintChoice').hidden = !isColor;
+  $('progress').hidden = !isColor;
+  $('workspace').classList.toggle('free', !isColor);
+  $('layout').classList.toggle('free', !isColor);
+  for (const id of ['bucket', 'pencil', 'rainbow', 'stamp', 'eraser']) press($(id), tool === id);
+  swatches.forEach((button, index) => press(button, colorIndex === index));
+  sheets.forEach((sheet, index) => press(sheet.thumbnail, selectedDrawing === index));
+  updateQuickChoices($('palette'), swatches, colorIndex, 8, 'color');
+  updateQuickChoices($('picker'), sheets.map(sheet => sheet.thumbnail), selectedDrawing, 6, 'drawing');
+  if (isColor) updateReference();
+  updateProgress();
+}
+function updateReference() {
+  const reference = $('referenceArt');
+  if (reference.dataset.index === String(selectedDrawing)) return;
+  const thumbnail = sheets[selectedDrawing].thumbnail;
+  const art = thumbnail.firstElementChild.cloneNode(true);
+  art.setAttribute('stroke-width', '8');
+  reference.replaceChildren(art);
+  reference.dataset.index = selectedDrawing;
+  $('gallery').setAttribute('aria-label', `${thumbnail.getAttribute('aria-label')}彩色参考图，点按选择线稿`);
+}
+function updateQuickChoices(container, choices, selected, count, name) {
+  const first = Math.floor(selected / count) * count;
+  if (container.dataset.first !== String(first)) {
+    const buttons = choices.slice(first, first + count).map(button => button.cloneNode(true));
+    container.replaceChildren(...buttons);
+    container.dataset.first = first;
+  }
+  for (const button of container.children) {
+    if (button.dataset[name] !== undefined) press(button, Number(button.dataset[name]) === selected);
+  }
+}
+function toolTo(next) {
+  finishInput();
+  tool = next;
+  if (mode === 'color') lastColorTool = next;
+  else lastFreeTool = next;
+  updateUI();
+}
+function selectColor(index) {
+  colorIndex = index;
+  if (['rainbow', 'stamp', 'eraser'].includes(tool)) toolTo('pencil');
+  else updateUI();
+}
+
+// 画布显示尺寸随安全区和方向变化。作品缓存统一按逻辑坐标保存，切换线稿或方向时不会丢笔迹。
+function logicalTransform(context, view = FULL_PAPER) {
+  const scaleX = context.canvas.width / view.width;
+  const scaleY = context.canvas.height / view.height;
+  context.setTransform(scaleX, 0, 0, scaleY, -view.x * scaleX, -view.y * scaleY);
+}
+function clearPixels(context) {
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+  context.restore();
+}
+function sizeBoard() {
+  const width = workArea.clientWidth, height = workArea.clientHeight;
+  if (width < 20 || height < 20) return;
+  const view = surface.view || FULL_PAPER;
+  const inset = parseFloat(getComputedStyle(easel).borderLeftWidth) * 2;
+  const availableWidth = Math.min(1100 - inset, width - inset - 4);
+  const availableHeight = height - inset - 6;
+  const aspect = view.width / view.height;
+  const closeUp = phoneLayout.matches && view !== FULL_PAPER;
+  // 矮窗口优先保留车身的可涂宽度，车顶和车轮仍完整留在画纸内。
+  const preferredWidth = closeUp ? Math.max(availableHeight * aspect * 1.43, innerWidth * .6) : availableHeight * aspect;
+  const boardWidth = Math.min(availableWidth, preferredWidth);
+  const boardHeight = Math.min(availableHeight, boardWidth / aspect);
+  if (boardWidth < 20) return;
+  easel.style.width = `${boardWidth + inset}px`;
+  easel.style.height = `${boardHeight + inset}px`;
+  const dpr = window.devicePixelRatio || 1;
+  const pixelsWide = Math.round(boardWidth * dpr);
+  const pixelsHigh = Math.round(boardHeight * dpr);
+  surfaceDensity = Math.max(1, pixelsWide / view.width, pixelsHigh / view.height);
+  if (paper.width !== pixelsWide || paper.height !== pixelsHigh || shownView !== view) {
+    shownView = view;
+    for (const context of [paperContext, inkContext, lineContext, effectsContext]) {
+      context.canvas.width = pixelsWide;
+      context.canvas.height = pixelsHigh;
+      logicalTransform(context, view);
+    }
+    renderArtwork();
+    drawInk();
+    requestFrame();
+  }
+}
+function syncPartyCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  const width = Math.round(party.clientWidth * dpr), height = Math.round(party.clientHeight * dpr);
+  if (party.width === width && party.height === height) return;
+  party.width = width;
+  party.height = height;
+  partyContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function prepareSurface() {
+  const density = Math.ceil(surfaceDensity * 2) / 2;
+  if (surface.context && surface.density >= density) return surface.context;
+  const old = surface.context?.canvas;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(W * density);
+  canvas.height = Math.round(H * density);
+  const context = canvas.getContext('2d');
+  logicalTransform(context);
+  if (old) context.drawImage(old, 0, 0, W, H);
+  surface.context = context;
+  surface.density = density;
+  return context;
+}
+function renderArtwork(background = paperContext, outline = lineContext) {
+  background.fillStyle = PAPER;
+  background.fillRect(0, 0, W, H);
+  clearPixels(outline);
+  if (!surface.areas.length) return;
+  background.fillStyle = EMPTY;
+  for (const area of surface.areas) background.fill(area.path);
+  outline.save();
+  outline.lineJoin = 'round';
+  outline.lineCap = 'round';
+  outline.strokeStyle = OUTLINE;
+  for (const part of surface.parts) {
+    // 上层区域覆盖下层轮廓，交叠处只显示肉眼可见的线。
+    if (!part.decorative) {
+      outline.globalCompositeOperation = 'destination-out';
+      outline.fill(part.path);
+      outline.globalCompositeOperation = 'source-over';
+    }
+    outline.lineWidth = part.decorative ? 4.2 : 5.4;
+    outline.stroke(part.path);
+  }
+  outline.lineWidth = 4.6;
+  for (const mark of surface.marks) outline.stroke(mark);
+  outline.fillStyle = OUTLINE;
+  for (const dot of surface.dots) outline.fill(dot);
+  outline.restore();
+}
+function drawInk() {
+  clearPixels(inkContext);
+  if (surface.context) inkContext.drawImage(surface.context.canvas, 0, 0, W, H);
+  needsInk = false;
+}
+function switchSheet(nextMode, index = selectedDrawing) {
+  if (mode === nextMode && selectedDrawing === index) return;
+  cancelHold();
+  finishInput();
+  settleStamps(Infinity);
+  measureProgress();
+  mode = nextMode;
+  selectedDrawing = index;
+  surface = mode === 'color' ? sheets[index] : blank;
+  tool = mode === 'color' ? lastColorTool : lastFreeTool;
+  sparks = [];
+  easel.classList.remove('celebrate');
+  updateUI();
+  sizeBoard();
+  renderArtwork();
+  drawInk();
+  clearPixels(effectsContext);
+}
+
+function findArea(x, y) {
+  for (let i = surface.areas.length - 1; i >= 0; i--) {
+    const area = surface.areas[i];
+    if (markContext.isPointInPath(area.path, x, y)) return area;
+  }
+  return null;
+}
+function withClip(context, area, draw) {
+  context.save();
+  if (area) {
+    context.clip(area.path);
+    // 眼睛、轮毂等子区域占据自己的空间。将它们从起笔区域挖掉。
+    for (const above of area.above) context.clip(above.inverse, 'evenodd');
+  }
+  draw();
+  context.restore();
+}
+
+function changedInk() {
+  needsInk = true;
+  if (mode === 'color') progressDirty = true;
+  requestFrame();
+}
+function measureProgress() {
+  if (!progressDirty || !surface.context || !surface.areas.length) return;
+  progressDirty = false;
+  sampledAt = performance.now();
+  if (!surface.samples) {
+    const groups = new Map(surface.areas.filter(area => area.major).map(area => [area, []]));
+    for (let row = 0; row < sampleCanvas.height; row++) {
+      for (let col = 0; col < sampleCanvas.width; col++) {
+        const area = findArea((col + .5) * SAMPLE_STEP, (row + .5) * SAMPLE_STEP);
+        groups.get(area)?.push((row * sampleCanvas.width + col) * 4 + 3);
+      }
+    }
+    surface.samples = [...groups.values()].filter(group => group.length);
+  }
+  if (!surface.samples.length) return;
+  sampleContext.clearRect(0, 0, sampleCanvas.width, sampleCanvas.height);
+  sampleContext.drawImage(surface.context.canvas, 0, 0, sampleCanvas.width, sampleCanvas.height);
+  const pixels = sampleContext.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
+  let total = 0;
+  // 每块主要色块单独计算覆盖率，再取平均。大车身和小车轮都能贡献进度。
+  for (const group of surface.samples) {
+    let covered = 0;
+    for (const alpha of group) if (pixels[alpha] >= 128) covered++;
+    total += covered / group.length;
+  }
+  surface.coverage = total / surface.samples.length;
+  if (!activeStroke && surface.coverage > .8 && !surface.celebrated) {
+    surface.celebrated = true;
+    celebrate();
+  }
+  updateProgress();
+}
+
+// 音频只在实际交互时解锁。沙沙声使用一次生成的噪声缓冲区，所有短音共享总音量。
+const sound = {
+  context: null, master: null, noise: null, muted: false, lastRub: -Infinity,
+  unlock() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    try {
+      if (!this.context) {
+        this.context = new Audio();
+        this.master = this.context.createGain();
+        this.master.gain.value = this.muted ? 0 : .58;
+        this.master.connect(this.context.destination);
+      }
+      if (this.context.state !== 'running') this.context.resume().catch(() => {});
+    } catch (_) { /* 音频不可用时仍可正常作画。 */ }
+  },
+  setMute(muted) {
+    this.muted = muted;
+    if (this.master) this.master.gain.setTargetAtTime(muted ? 0 : .58, this.context.currentTime, .012);
+  },
+  tone(frequency, end, delay, length, volume, type = 'sine') {
+    if (this.muted || !this.master || this.context.state === 'closed') return;
+    const time = this.context.currentTime + delay;
+    const oscillator = this.context.createOscillator();
+    const gain = this.context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, time);
+    oscillator.frequency.exponentialRampToValueAtTime(end, time + length * .82);
+    gain.gain.setValueAtTime(.0001, time);
+    gain.gain.exponentialRampToValueAtTime(volume, time + .012);
+    gain.gain.exponentialRampToValueAtTime(.0001, time + length);
+    oscillator.connect(gain);
+    gain.connect(this.master);
+    oscillator.start(time);
+    oscillator.stop(time + length + .01);
+  },
+  bubble() {
+    this.tone(660, 840, 0, .12, .14);
+    this.tone(970, 1040, .065, .15, .1);
+  },
+  pop() { this.tone(410, 910, 0, .15, .17, 'triangle'); },
+  cheer() {
+    [261.63, 329.63, 392, 523.25].forEach((note, index) => this.tone(note, note, index * .12, .31, .16, 'triangle'));
+  },
+  rub() {
+    const now = performance.now();
+    if (now - this.lastRub < 102 || this.muted || this.context?.state !== 'running') return;
+    const audio = this.context, time = audio.currentTime;
+    this.lastRub = now;
+    if (!this.noise) {
+      this.noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * .14), audio.sampleRate);
+      const data = this.noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const source = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
+    source.buffer = this.noise;
+    filter.type = 'bandpass';
+    filter.frequency.value = 950 + Math.random() * 350;
+    filter.Q.value = .6;
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(.038, time + .017);
+    gain.gain.exponentialRampToValueAtTime(.0001, time + .13);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+    source.start(time);
+  }
+};
+for (const event of ['pointerdown', 'touchstart', 'touchend', 'keydown']) {
+  document.addEventListener(event, () => sound.unlock(), { capture: true, passive: true });
+}
+
+function localPoint(event) {
+  const rect = board.getBoundingClientRect();
+  const fractionX = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+  const fractionY = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+  return {
+    x: shownView.x + fractionX * shownView.width,
+    y: shownView.y + fractionY * shownView.height
+  };
+}
+function drawSegment(context, first, last, width, color) {
+  if (first.x === last.x && first.y === last.y) {
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(first.x, first.y, width / 2, 0, Math.PI * 2);
+    context.fill();
+    return;
+  }
+  context.strokeStyle = color;
+  context.lineWidth = width;
+  context.lineCap = 'round';
+  context.beginPath();
+  context.moveTo(first.x, first.y);
+  context.lineTo(last.x, last.y);
+  context.stroke();
+}
+function rainbowStroke(context, stroke, from, to, distance) {
+  const count = Math.max(1, Math.ceil(distance / 3.5));
+  const hueStep = distance / count * 1.3;
+  let previous = from;
+  for (let i = 1; i <= count; i++) {
+    const fraction = i / count;
+    const next = { x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction };
+    rainbowHue = (rainbowHue + hueStep) % 360;
+    drawSegment(context, previous, next, 24, `hsl(${rainbowHue}, 90%, 61%)`);
+    previous = next;
+  }
+  stroke.sparkGap -= distance;
+  if (stroke.sparkGap <= 0 && sparks.length < 56 && !motion.matches) {
+    stroke.sparkGap = 16;
+    sparks.push({ x: to.x, y: to.y, area: stroke.area, born: performance.now(), hue: rainbowHue, dx: (Math.random() - .5) * 23 });
+  }
+}
+function addStamp(stroke, point) {
+  const stamp = {
+    x: point.x, y: point.y, area: stroke.area, color: stroke.color,
+    shape: stampPaths[Math.floor(Math.random() * stampPaths.length)],
+    angle: (Math.random() - .5) * .48, born: performance.now()
+  };
+  animatedStamps.push(stamp);
+  sound.pop();
+  if (motion.matches) settleStamps(Infinity);
+  requestFrame();
+}
+function drawStamp(context, stamp, scale) {
+  withClip(context, stamp.area, () => {
+    context.translate(stamp.x, stamp.y);
+    context.rotate(stamp.angle);
+    context.scale(scale * 1.34, scale * 1.34);
+    context.lineWidth = 1.4;
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    context.fillStyle = stamp.color;
+    context.strokeStyle = '#493362';
+    context.fill(stamp.shape.shape);
+    context.stroke(stamp.shape.shape);
+    if (stamp.shape.face) {
+      context.strokeStyle = '#fff';
+      context.lineWidth = 2.1;
+      context.stroke(stamp.shape.face);
+    }
+  });
+}
+function settleStamps(now) {
+  while (animatedStamps.length && now - animatedStamps[0].born >= 290) {
+    drawStamp(prepareSurface(), animatedStamps.shift(), 1);
+    changedInk();
+  }
+}
+function startStroke(id, point) {
+  // 以起笔点决定本次手势的区域。落在图案之外的手势即使滑进图案也不会上色。
+  const area = mode === 'color' ? findArea(point.x, point.y) : null;
+  const usable = mode === 'free' || Boolean(area);
+  const stroke = { id, point, tool, area, usable, color: colors[colorIndex][1], stampGap: 39, sparkGap: 0 };
+  activeStroke = stroke;
+  if (!usable) return;
+  if (tool !== 'stamp') settleStamps(Infinity);
+  if (tool === 'bucket') {
+    const context = prepareSurface();
+    withClip(context, area, () => {
+      context.fillStyle = stroke.color;
+      // 重新填同一块时先清除旧颜色，避免抗锯齿边缘叠加变深。
+      context.clearRect(0, 0, W, H);
+      context.fillRect(0, 0, W, H);
+    });
+    changedInk();
+    sound.bubble();
+  } else if (tool === 'stamp') addStamp(stroke, point);
+  else paintStroke(stroke, point);
+}
+function paintStroke(stroke, point) {
+  if (!stroke.usable || stroke.tool === 'bucket') return;
+  const { point: previous, area } = stroke;
+  const dx = point.x - previous.x, dy = point.y - previous.y;
+  const distance = Math.hypot(dx, dy);
+  if (stroke.tool === 'stamp') {
+    let offset = stroke.stampGap;
+    while (offset <= distance) {
+      addStamp(stroke, { x: previous.x + dx * offset / distance, y: previous.y + dy * offset / distance });
+      offset += 39;
+    }
+    stroke.stampGap = offset - distance;
+  } else {
+    const context = prepareSurface();
+    withClip(context, area, () => {
+      if (stroke.tool === 'rainbow') rainbowStroke(context, stroke, previous, point, distance);
+      else if (stroke.tool === 'eraser') {
+        context.globalCompositeOperation = 'destination-out';
+        drawSegment(context, previous, point, 59, '#000');
+      } else drawSegment(context, previous, point, 24, stroke.color);
+    });
+    changedInk();
+    if (distance > 1) sound.rub();
+  }
+  stroke.point = point;
+}
+
+function requestFrame() { if (!frameId) frameId = requestAnimationFrame(renderFrame); }
+function renderFrame(now) {
+  frameId = 0;
+  settleStamps(now);
+  if (needsInk) drawInk();
+  clearPixels(effectsContext);
+  for (const stamp of animatedStamps) {
+    const age = Math.max(0, (now - stamp.born) / 290);
+    const scale = 1 - Math.exp(-5 * age) * Math.cos(age * 10);
+    drawStamp(effectsContext, stamp, Math.max(.1, scale));
+  }
+  sparks = sparks.filter(spark => now - spark.born < 430);
+  for (const spark of sparks) {
+    const age = (now - spark.born) / 430;
+    withClip(effectsContext, spark.area, () => {
+      effectsContext.translate(spark.x + spark.dx * age, spark.y - 20 * age);
+      effectsContext.rotate(age * 2);
+      const scale = .38 * (1 - age * .56);
+      effectsContext.scale(scale, scale);
+      effectsContext.globalAlpha = .75 * (1 - age);
+      effectsContext.fillStyle = `hsl(${spark.hue}, 85%, 83%)`;
+      effectsContext.fill(starPath);
+    });
+  }
+  if (progressDirty && (!activeStroke || now - sampledAt > 160)) measureProgress();
+  drawConfetti(now);
+  if (animatedStamps.length || sparks.length || confetti.length || progressDirty) requestFrame();
+}
+function celebrate() {
+  sound.cheer();
+  easel.classList.remove('celebrate');
+  void easel.offsetWidth;
+  easel.classList.add('celebrate');
+  syncPartyCanvas();
+  const born = performance.now();
+  const count = motion.matches ? 13 : 78;
+  confetti = Array.from({ length: count }, (_, index) => ({
+    x: Math.random() * party.clientWidth, start: -18 - Math.random() * party.clientHeight * .6,
+    size: 4 + Math.random() * 8, drift: 16 + Math.random() * 66,
+    speed: 160 + Math.random() * Math.max(140, party.clientHeight * .65), spin: Math.random() * 4 - 2,
+    phase: Math.random() * Math.PI * 2, color: colors[index % colors.length][1], star: index % 3 === 0, born
+  }));
+  requestFrame();
+}
+function drawConfetti(now) {
+  if (!confetti.length) return;
+  clearPixels(partyContext);
+  confetti = confetti.filter(item => (now - item.born) < 3100 && item.start + (now - item.born) * item.speed / 1000 < party.clientHeight + 22);
+  for (const item of confetti) {
+    const age = Math.max(0, (now - item.born) / 1000);
+    partyContext.save();
+    partyContext.translate(item.x + Math.sin(age * 3 + item.phase) * item.drift, item.start + age * item.speed);
+    partyContext.rotate(item.phase + age * item.spin);
+    partyContext.globalAlpha = Math.min(1, (3.1 - age) * 3);
+    partyContext.fillStyle = item.color;
+    if (item.star) {
+      partyContext.scale(item.size / 13, item.size / 13);
+      partyContext.fill(starPath);
+    } else partyContext.fillRect(-item.size / 2, -item.size / 4, item.size, item.size / 2);
+    partyContext.restore();
+  }
+}
+
+// 手指与鼠标分开处理。触摸以 identifier 记住候选触点，只让一根手指接管画笔。
+// 屏幕边缘的静止触点不产生点按；靠内的单指轻点仍可使用油漆桶和印章。
+const touchPoints = new Map();
+function screenEdge(touch) {
+  const width = window.visualViewport?.width || innerWidth;
+  const height = window.visualViewport?.height || innerHeight;
+  return Math.min(touch.clientX, touch.clientY, width - touch.clientX, height - touch.clientY) < 26;
+}
+function claimTouch(id, candidate) {
+  for (const [otherId, other] of touchPoints) if (otherId !== id) other.ignored = true;
+  cancelHold();
+  startStroke(id, candidate.start);
+}
+function stopStroke() {
+  activeStroke = null;
+  if (mode === 'color' && surface.context) progressDirty = true;
+  requestFrame();
+}
+function finishInput() {
+  touchPoints.clear();
+  if (mouseId !== null && board.hasPointerCapture(mouseId)) board.releasePointerCapture(mouseId);
+  mouseId = null;
+  if (activeStroke) stopStroke();
+}
+board.addEventListener('touchstart', event => {
+  event.preventDefault();
+  easel.classList.remove('celebrate');
+  for (const touch of event.changedTouches) {
+    touchPoints.set(touch.identifier, {
+      start: localPoint(touch), x: touch.clientX, y: touch.clientY,
+      edge: screenEdge(touch), ignored: Boolean(activeStroke)
+    });
+  }
+}, { passive: false });
+board.addEventListener('touchmove', event => {
+  event.preventDefault();
+  for (const touch of event.changedTouches) {
+    const id = touch.identifier, candidate = touchPoints.get(id);
+    if (!candidate || candidate.ignored) continue;
+    if (!activeStroke) {
+      const threshold = candidate.edge ? 15 : 4;
+      if (Math.hypot(touch.clientX - candidate.x, touch.clientY - candidate.y) < threshold) continue;
+      claimTouch(id, candidate);
+    }
+    if (activeStroke.id === id) paintStroke(activeStroke, localPoint(touch));
+  }
+}, { passive: false });
+function finishTouches(event) {
+  event.preventDefault();
+  for (const touch of event.changedTouches) {
+    const id = touch.identifier;
+    const candidate = touchPoints.get(id);
+    touchPoints.delete(id);
+    if (event.type === 'touchend' && candidate && !candidate.ignored && !activeStroke && !candidate.edge) {
+      claimTouch(id, candidate);
+    }
+    if (activeStroke?.id === id) {
+      if (event.type === 'touchend' && (activeStroke.point.x !== candidate?.start.x || activeStroke.point.y !== candidate?.start.y)) {
+        paintStroke(activeStroke, localPoint(touch));
+      }
+      stopStroke();
+    }
+  }
+}
+board.addEventListener('touchend', finishTouches, { passive: false });
+board.addEventListener('touchcancel', finishTouches, { passive: false });
+board.addEventListener('pointerdown', event => {
+  if (event.pointerType === 'touch' || event.button !== 0 || activeStroke) return;
+  event.preventDefault();
+  cancelHold();
+  mouseId = event.pointerId;
+  easel.classList.remove('celebrate');
+  board.setPointerCapture(mouseId);
+  startStroke('pointer', localPoint(event));
+});
+board.addEventListener('pointermove', event => {
+  if (event.pointerId !== mouseId || !activeStroke) return;
+  const events = event.getCoalescedEvents?.();
+  for (const sample of events?.length ? events : [event]) paintStroke(activeStroke, localPoint(sample));
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  board.addEventListener(type, event => {
+    if (event.pointerId !== mouseId) return;
+    if (type === 'pointerup' && activeStroke) {
+      const point = localPoint(event);
+      if (point.x !== activeStroke.point.x || point.y !== activeStroke.point.y) paintStroke(activeStroke, point);
+    }
+    mouseId = null;
+    stopStroke();
+  });
+}
+
+// 清空交互用同一计时器处理触摸、鼠标与键盘，任何提前松手、滑离或系统取消都会中止。
+const clearButton = $('clear');
+let hold = null;
+function cancelHold() {
+  if (!hold) return;
+  clearTimeout(hold.timer);
+  clearButton.classList.remove('holding');
+  hold = null;
+}
+function clearWork() {
+  finishInput();
+  animatedStamps = [];
+  sparks = [];
+  confetti = [];
+  clearPixels(partyContext);
+  clearPixels(effectsContext);
+  if (surface.context) clearPixels(surface.context);
+  surface.coverage = 0;
+  surface.celebrated = false;
+  progressDirty = false;
+  easel.classList.remove('celebrate');
+  drawInk();
+  updateProgress();
+  sound.pop();
+}
+function startHold(id) {
+  if (hold || activeStroke) return;
+  const pending = { id, timer: 0 };
+  hold = pending;
+  clearButton.classList.add('holding');
+  sound.bubble();
+  pending.timer = setTimeout(() => {
+    if (hold !== pending) return;
+    cancelHold();
+    clearWork();
+  }, 1500);
+}
+clearButton.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || hold || activeStroke) return;
+  clearButton.setPointerCapture(event.pointerId);
+  startHold(event.pointerId);
+});
+clearButton.addEventListener('pointermove', event => {
+  if (hold?.id !== event.pointerId) return;
+  const box = clearButton.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) cancelHold();
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  window.addEventListener(type, event => { if (hold?.id === event.pointerId) cancelHold(); }, true);
+}
+clearButton.addEventListener('keydown', event => {
+  if (![' ', 'Enter'].includes(event.key)) return;
+  event.preventDefault();
+  if (!event.repeat) startHold(event.key);
+});
+clearButton.addEventListener('keyup', event => {
+  if (hold?.id === event.key) cancelHold();
+});
+clearButton.addEventListener('blur', cancelHold);
+window.addEventListener('blur', () => { finishInput(); cancelHold(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { finishInput(); cancelHold(); }
+});
+
+const preview = $('preview'), exportImage = $('exportImage'), download = $('saveDownload'), share = $('saveShare');
+const install = $('install'), fullscreen = $('fullscreen');
+const collection = $('collection'), collectionClose = $('collectionClose');
+const collectionFullscreen = $('collectionFullscreen');
+let collectionTrigger = null, fullscreenTrigger = fullscreen;
+let exportUrl = '', exportFile = null, exporting = false;
+function openCollection(kind, trigger) {
+  if (!collection.hidden) return;
+  finishInput();
+  collectionTrigger = trigger;
+  const showColors = kind === 'colors';
+  $('allColors').hidden = !showColors;
+  $('allDrawings').hidden = showColors;
+  collectionFullscreen.hidden = showColors || fullscreen.hidden;
+  collection.setAttribute('aria-label', showColors ? '全部蜡笔颜色' : '全部线稿');
+  trigger.setAttribute('aria-expanded', 'true');
+  collection.hidden = false;
+  $('app').inert = true;
+  collectionClose.focus({ preventScroll: true });
+}
+function closeCollection() {
+  if (collection.hidden) return;
+  collection.hidden = true;
+  $('app').inert = false;
+  collectionTrigger?.setAttribute('aria-expanded', 'false');
+  collectionTrigger?.focus({ preventScroll: true });
+  collectionTrigger = null;
+}
+// 画画时另一只手可能仍扶着屏幕。独立识别选图按钮上的轻点，
+// 避免 Safari 在多指触摸期间不合成 click。滑动浏览画册时不会误选。
+function enableDrawingTaps(container, selector) {
+  const taps = new Map();
+  container.addEventListener('touchstart', event => {
+    const button = event.target.closest(selector);
+    if (!button) return;
+    for (const touch of event.changedTouches) {
+      taps.set(touch.identifier, { button, x: touch.clientX, y: touch.clientY });
+    }
+  }, { passive: true });
+  container.addEventListener('touchmove', event => {
+    for (const touch of event.changedTouches) {
+      const start = taps.get(touch.identifier);
+      if (start && Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 12) taps.delete(touch.identifier);
+    }
+  }, { passive: true });
+  container.addEventListener('touchcancel', event => {
+    for (const touch of event.changedTouches) taps.delete(touch.identifier);
+  });
+  container.addEventListener('touchend', event => {
+    for (const touch of event.changedTouches) {
+      const start = taps.get(touch.identifier);
+      taps.delete(touch.identifier);
+      if (!start || Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 12) continue;
+      const target = document.elementFromPoint(touch.clientX, touch.clientY);
+      if (target?.closest(selector) !== start.button) continue;
+      if (event.cancelable) event.preventDefault();
+      taps.clear();
+      start.button.click();
+      break;
+    }
+  }, { passive: false });
+}
+enableDrawingTaps($('gallery'), '#gallery');
+enableDrawingTaps($('picker'), 'button[data-drawing]');
+enableDrawingTaps($('allDrawings'), 'button[data-drawing]');
+collection.addEventListener('click', event => {
+  if (collection.hidden) return;
+  const item = event.target.closest('button');
+  if (item === collectionClose) {
+    sound.bubble();
+    closeCollection();
+    return;
+  }
+  if (!item) return;
+  sound.bubble();
+  const trigger = collectionTrigger;
+  closeCollection();
+  if (item === collectionFullscreen) openInstallGuide(trigger);
+  else if (item.dataset.color !== undefined) selectColor(Number(item.dataset.color));
+  else if (item.dataset.drawing !== undefined) switchSheet('color', Number(item.dataset.drawing));
+});
+collection.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeCollection();
+  if (event.key !== 'Tab') return;
+  const items = [...collection.querySelectorAll('button')].filter(button => !button.closest('[hidden]'));
+  const index = items.indexOf(document.activeElement);
+  const next = (index + (event.shiftKey ? items.length - 1 : 1)) % items.length;
+  event.preventDefault();
+  items[next].focus();
+});
+function closeInstall() {
+  install.hidden = true;
+  $('app').inert = false;
+  fullscreenTrigger.focus({ preventScroll: true });
+}
+function openInstallGuide(trigger) {
+  finishInput();
+  fullscreenTrigger = trigger;
+  install.hidden = false;
+  $('app').inert = true;
+  $('installClose').focus({ preventScroll: true });
+}
+async function openFullscreen() {
+  if (document.fullscreenElement) {
+    await document.exitFullscreen();
+    return;
+  }
+  if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
+    try {
+      await document.documentElement.requestFullscreen();
+      return;
+    } catch (_) { /* iPhone 的普通 Safari 标签页使用主屏幕启动方式。 */ }
+  }
+  openInstallGuide(fullscreen);
+}
+function updateStandaloneButton() {
+  fullscreen.hidden = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+}
+window.addEventListener('pageshow', updateStandaloneButton);
+$('installClose').addEventListener('click', () => { sound.bubble(); closeInstall(); });
+install.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeInstall();
+  else if (event.key === 'Tab') event.preventDefault();
+});
+function closePreview() {
+  preview.hidden = true;
+  $('app').inert = false;
+  exportImage.removeAttribute('src');
+  download.removeAttribute('href');
+  if (exportUrl.startsWith('blob:')) URL.revokeObjectURL(exportUrl);
+  exportUrl = '';
+  exportFile = null;
+  $('save').focus({ preventScroll: true });
+}
+function saveWork() {
+  if (exporting || !preview.hidden) return;
+  finishInput();
+  settleStamps(Infinity);
+  if (needsInk) drawInk();
+  exporting = true;
+  const output = document.createElement('canvas');
+  const view = surface.view || FULL_PAPER;
+  output.width = Math.max(W * 2, paper.width, Math.round(view.width * (surface.density || 1)));
+  output.height = Math.round(output.width * view.height / view.width);
+  const context = output.getContext('2d', { alpha: false });
+  const outline = document.createElement('canvas');
+  outline.width = output.width;
+  outline.height = output.height;
+  const outlineContext = outline.getContext('2d');
+  logicalTransform(context, view);
+  logicalTransform(outlineContext, view);
+  renderArtwork(context, outlineContext);
+  if (surface.context) context.drawImage(surface.context.canvas, 0, 0, W, H);
+  context.drawImage(outline, view.x, view.y, view.width, view.height);
+  outline.width = outline.height = 1;
+  output.toBlob(blob => {
+    exporting = false;
+    exportUrl = blob ? URL.createObjectURL(blob) : output.toDataURL('image/png');
+    output.width = output.height = 1;
+    exportImage.src = exportUrl;
+    download.href = exportUrl;
+    exportFile = blob && typeof File === 'function' ? new File([blob], '小小蜡笔.png', { type: 'image/png' }) : null;
+    share.hidden = !exportFile || !navigator.canShare?.({ files: [exportFile] });
+    preview.hidden = false;
+    $('app').inert = true;
+    $('saveClose').focus({ preventScroll: true });
+  }, 'image/png');
+}
+$('saveClose').addEventListener('click', () => { sound.bubble(); closePreview(); });
+download.addEventListener('click', () => sound.bubble());
+share.addEventListener('click', async () => {
+  if (!exportFile) return;
+  sound.bubble();
+  try { await navigator.share({ files: [exportFile] }); }
+  catch (_) { /* 分享取消后仍可长按图片或下载。 */ }
+});
+preview.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closePreview();
+  if (event.key === 'Tab') {
+    const controls = [download, share, $('saveClose')].filter(control => !control.hidden);
+    const index = controls.indexOf(document.activeElement);
+    const next = (index + (event.shiftKey ? controls.length - 1 : 1)) % controls.length;
+    event.preventDefault();
+    controls[next].focus();
+  }
+});
+$('app').addEventListener('click', event => {
+  const control = event.target.closest('button');
+  if (!control || control === clearButton) return;
+  if (control.id === 'mute') {
+    sound.setMute(!sound.muted);
+    press(control, sound.muted);
+    control.setAttribute('aria-label', sound.muted ? '开启声音' : '静音');
+    control.innerHTML = icon(sound.muted ? 'silent' : 'sound');
+    if (!sound.muted) sound.bubble();
+    return;
+  }
+  cancelHold();
+  sound.bubble();
+  if (control.dataset.color !== undefined) selectColor(Number(control.dataset.color));
+  else if (control.dataset.drawing !== undefined) switchSheet('color', Number(control.dataset.drawing));
+  else if (control.id === 'modeColor') switchSheet('color');
+  else if (control.id === 'modeFree') switchSheet('free');
+  else if (control.id === 'gallery') openCollection('drawings', control);
+  else if (control.id === 'moreColors') openCollection('colors', control);
+  else if (control.id === 'fullscreen') openFullscreen();
+  else if (control.id === 'save') saveWork();
+  else toolTo(control.id);
+});
+
+// 全屏绘画时抑制 Safari 的默认手势。PNG 图片保留系统长按保存菜单。
+for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'dragstart', 'contextmenu']) {
+  document.addEventListener(type, event => {
+    if (event.target === exportImage && type === 'contextmenu') return;
+    event.preventDefault();
+  }, { passive: false });
+}
+document.addEventListener('touchmove', event => {
+  if (!event.target.closest('#collection .sheet')) event.preventDefault();
+}, { passive: false });
+const orientation = matchMedia('(orientation: portrait)');
+const onOrientationChange = () => { finishInput(); cancelHold(); };
+if (orientation.addEventListener) orientation.addEventListener('change', onOrientationChange);
+else orientation.addListener(onOrientationChange);
+window.addEventListener('resize', () => { sizeBoard(); syncPartyCanvas(); });
+if (window.ResizeObserver) new ResizeObserver(sizeBoard).observe(workArea);
+updateUI();
+updateStandaloneButton();
+sizeBoard();
+</script>
+</body>
+</html>
